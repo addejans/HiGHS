@@ -525,6 +525,17 @@ class TestHighsPy(unittest.TestCase):
         status = h.getModelStatus()
         self.assertEqual(status, highspy.HighsModelStatus.kOptimal)
 
+    def test_chg_coeff_status(self):
+        h = self.get_basic_model()
+
+        for row, col in ((h.numConstrs, 0), (0, h.numVariables)):
+            with self.assertRaises(HighsStatusError) as ctx:
+                h.chgCoeff(row, col, 2)
+            self.assertEqual(ctx.exception.status, highspy.HighsStatus.kError)
+
+        # HiGHS treats a sufficiently small coefficient as zero with a warning.
+        self.assertIsNone(h.chgCoeff(0, 0, h.getOptions().small_matrix_value / 2))
+
     def test_simple_basics_builder(self):
         h = highspy.Highs()
         h.silent()

@@ -1382,8 +1382,13 @@ class Highs(_Highs):
             cons: A highs_con object representing the constraint.
             var: A highs_var object representing the variable.
             val: The new coefficient value for the variable in the constraint.
+
+        Raises:
+            HighsStatusError: If HiGHS rejects the coefficient change.
         """
-        super().changeCoeff(int(cons), int(var), val)
+        status = super().changeCoeff(int(cons), int(var), val)
+        if status == HighsStatus.kError:
+            raise HighsStatusError("chgCoeff", status)
 
     def getConstrs(self) -> list[highs_cons]:
         """
