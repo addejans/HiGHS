@@ -4,5 +4,7 @@
 
 - `HighsCallbackInput::setSolution` now returns an error, rather than writing out of range, when called from a callback in which the user solution is not sized for the model, such as the MIP improving solution callback when the callback was set before the model was passed. Fixes [#3964](https://github.com/ERGO-Code/HiGHS/issues/3964).
 
+- In highspy, `Highs.chgCoeff()` now raises `HighsStatusError` when `changeCoeff()` returns `HighsStatus.kError`. It still returns `None` on success or warning.
+
 ## Build changes
 

@@ -1378,13 +1378,16 @@ class Highs(_Highs):
         """
         Changes the coefficient of a variable in a constraint.
 
+        Warnings do not raise an exception. HiGHS may treat a small value as
+        zero, removing an existing entry or leaving an absent entry unchanged.
+
         Args:
             cons: A highs_con object representing the constraint.
             var: A highs_var object representing the variable.
             val: The new coefficient value for the variable in the constraint.
 
         Raises:
-            HighsStatusError: If HiGHS rejects the coefficient change.
+            HighsStatusError: If changeCoeff returns HighsStatus.kError.
         """
         status = super().changeCoeff(int(cons), int(var), val)
         if status == HighsStatus.kError:
