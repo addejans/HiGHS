@@ -525,6 +525,28 @@ class TestHighsPy(unittest.TestCase):
         status = h.getModelStatus()
         self.assertEqual(status, highspy.HighsModelStatus.kOptimal)
 
+    def test_chg_coeff_status(self):
+        h = highspy.Highs()
+        h.silent()
+        x = h.addVariable()
+        c = h.addConstr(x <= 1)
+        options = h.getOptions()
+
+        self.assertIsNone(h.chgCoeff(c, x, 0.0))
+        self.assertEqual(h.getNumNz(), 0)
+        self.assertIsNone(h.chgCoeff(c, x, -2.5))
+
+        for row, col, value in ((-1, 0, 2), (1, 0, 2), (0, -1, 2), (0, 1, 2), (0, 0, options.large_matrix_value)):
+            with self.assertRaises(HighsStatusError) as ctx:
+                h.chgCoeff(row, col, value)
+            self.assertEqual(ctx.exception.status, highspy.HighsStatus.kError)
+            self.assertEqualExpr(h.getExpr(c), [0], [-2.5], None, [-highspy.kHighsInf, 1])
+
+        # A tiny coefficient removes the entry. Zero on an absent entry is a no-op.
+        for value in (options.small_matrix_value / 2, 0.0):
+            self.assertIsNone(h.chgCoeff(c, x, value))
+            self.assertEqual(h.getNumNz(), 0)
+
     def test_simple_basics_builder(self):
         h = highspy.Highs()
         h.silent()
