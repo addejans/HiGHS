@@ -1312,13 +1312,15 @@ class TestHighsPy(unittest.TestCase):
         h = highspy.Highs()
         h.silent()
         x = h.addVariable()
-        first, last = h.addConstrs(x <= 1, x <= 2)
-        other = h.getConstrs()[1]
+        first, middle, last = h.addConstrs(x <= 1, x <= 2, x <= 3)
+        other = h.getConstrs()[2]
         self.assertIsNot(last, other)
 
-        h.removeConstr(first, [last, last], other)
-        self.assertEqual(int(last), 0)
-        self.assertEqual(int(other), 0)
+        h.removeConstr(middle, [first, middle, last, last], last, other)
+        self.assertEqual(int(first), 0)
+        self.assertEqual(int(middle), -1)
+        self.assertEqual(int(last), 1)
+        self.assertEqual(int(other), 1)
 
     def test_qsum(self):
         """Test summation."""

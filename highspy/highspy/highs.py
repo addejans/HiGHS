@@ -1417,8 +1417,8 @@ class Highs(_Highs):
             if status != HighsStatus.kOk:
                 raise HighsStatusError("Failed to delete constraint from the model.", status)
 
-            # Distinct objects can refer to the same row, and their indices change here.
-            seen: set[int] = set()
+            # Keep handles alive so lazy sequences cannot reuse an earlier object ID.
+            seen: dict[int, highs_cons] = {}
             for collection in args:
                 constraints: Iterable[highs_cons]
                 if isinstance(collection, Mapping):
@@ -1432,7 +1432,7 @@ class Highs(_Highs):
                     key = id(con)
                     if key in seen:
                         continue
-                    seen.add(key)
+                    seen[key] = con
                     if con.index > index:
                         con.index -= 1
                     elif con.index == index:
