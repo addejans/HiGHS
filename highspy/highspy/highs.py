@@ -1129,25 +1129,22 @@ class Highs(_Highs):
     ):
         """
         Deletes a variable and updates each supplied variable object once, even if collections overlap.
+        Iterables are consumed before deletion. Each mapping value must be a single highs_var.
 
         Args:
             var_or_index: A highs_var object or an index representing the variable to be deleted.
             *args: Optional collections (lists, dicts, etc.) of highs_var objects whose indices need to be updated.
 
         Raises:
-            HighsError: If the variable index is out of range.
+            HighsError: If the index is out of range or a mapping value is not a highs_var.
             HighsStatusError: If HiGHS fails to delete the variable.
         """
         index = int(var_or_index)
         if not 0 <= index < self.numVariables:
             raise HighsError(f"Variable index {index} is out of range.")
 
-        status = super().deleteVars(1, [index])
-        if status != HighsStatus.kOk:
-            raise HighsStatusError("deleteVars", status)
-
-        # Keep each object alive so iterators cannot reuse a previous object's ID.
-        seen: dict[int, highs_var] = {}
+        # Validate before deleting and keep distinct objects for the same column.
+        unique: dict[int, highs_var] = {}
         for collection in args:
             variables: Iterable[object]
             if isinstance(collection, Mapping):
@@ -1160,16 +1157,20 @@ class Highs(_Highs):
                 variables = (collection,)
 
             for var in variables:
-                if not isinstance(var, highs_var):
-                    continue
-                key = id(var)
-                if key in seen:
-                    continue
-                seen[key] = var
-                if var.index > index:
-                    var.index -= 1
-                elif var.index == index:
-                    var.index = -1
+                if isinstance(var, highs_var):
+                    unique[id(var)] = var
+                elif isinstance(collection, Mapping):
+                    raise HighsError("Mapping values must be highs_var objects.")
+
+        status = super().deleteVars(1, [index])
+        if status != HighsStatus.kOk:
+            raise HighsStatusError("deleteVars", status)
+
+        for var in unique.values():
+            if var.index > index:
+                var.index -= 1
+            elif var.index == index:
+                var.index = -1
 
     def getVariables(self) -> list[highs_var]:
         """

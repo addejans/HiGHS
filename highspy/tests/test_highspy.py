@@ -1239,11 +1239,24 @@ class TestHighsPy(unittest.TestCase):
         x = h.addVariables(3)
         h.deleteVariable(x[0], x)
 
-        for invalid in (x[0], -1, h.numVariables):
-            with self.assertRaises(HighsError):
-                h.deleteVariable(invalid, x)
-            self.assertEqual(h.numVariables, 2)
-            self.assertArrayEqual(x.idx(), [-1, 0, 1])
+        with patch("highspy.highs._Highs.deleteVars") as delete_vars:
+            for invalid in (x[0], -1, h.numVariables):
+                with self.assertRaises(HighsError):
+                    h.deleteVariable(invalid, x)
+            delete_vars.assert_not_called()
+        self.assertEqual(h.numVariables, 2)
+        self.assertArrayEqual(x.idx(), [-1, 0, 1])
+
+    def test_delete_variable_invalid_mapping(self):
+        h = highspy.Highs()
+        h.silent()
+        x = h.addVariables(2, 2)
+        rows = {"a": x[0], "b": x[1]}
+
+        # A mapping must contain individual variables, even after a valid argument.
+        self.assertRaises(HighsError, h.deleteVariable, x[0, 1], x, rows)
+        self.assertEqual(h.numVariables, 4)
+        self.assertArrayEqual(x.idx(), [0, 1, 2, 3])
 
     def test_delete_variable_native_error(self):
         h = highspy.Highs()
@@ -1260,14 +1273,14 @@ class TestHighsPy(unittest.TestCase):
         h = highspy.Highs()
         h.silent()
         x = h.addVariables(3)
-        other = h.getVariables()[2]
-        self.assertIsNot(x[2], other)
+        other = h.getVariables()
+        self.assertIsNot(x[2], other[2])
 
-        h.deleteVariable(x[0], x, x, {"last": x[2]}, x[2], other)
+        h.deleteVariable(x[0], x, x, {"last": other[2]}, other[2], (v for v in other[:2]))
         self.assertEqual(h.numVariables, 2)
         self.assertArrayEqual(x.idx(), [-1, 0, 1])
-        self.assertEqual(int(other), 1)
-        self.assertEqual(h.changeColCost(x[2], 7.0), highspy.HighsStatus.kOk)
+        self.assertEqual(list(map(int, other)), [-1, 0, 1])
+        self.assertEqual(h.changeColCost(other[2], 7.0), highspy.HighsStatus.kOk)
         self.assertArrayEqual(h.getLp().col_cost_, [0.0, 7.0])
 
     def test_delete_variable_overlapping_array_views(self):
