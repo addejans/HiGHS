@@ -1233,6 +1233,51 @@ class TestHighsPy(unittest.TestCase):
         self.assertEqual({k: int(v) for k, v in D.items()}, {"a": 0, "b": -1, "c": 1})
         self.assertArrayEqual(X.idx(), [2, 3, -1, -1, 4])
 
+    def test_delete_variable_invalid_index(self):
+        h = highspy.Highs()
+        h.silent()
+        x = h.addVariables(3)
+        h.deleteVariable(x[0], x)
+
+        for invalid in (x[0], -1, h.numVariables):
+            with self.assertRaises(HighsError):
+                h.deleteVariable(invalid, x)
+            self.assertEqual(h.numVariables, 2)
+            self.assertArrayEqual(x.idx(), [-1, 0, 1])
+
+    def test_delete_variable_native_error(self):
+        h = highspy.Highs()
+        h.silent()
+        x = h.addVariables(3)
+        status = highspy.HighsStatus.kError
+        with patch("highspy.highs._Highs.deleteVars", return_value=status), self.assertRaises(HighsStatusError) as ctx:
+            h.deleteVariable(x[1], x)
+        self.assertEqual(ctx.exception.status, status)
+        self.assertEqual(h.numVariables, 3)
+        self.assertArrayEqual(x.idx(), [0, 1, 2])
+
+    def test_delete_variable_overlapping_collections(self):
+        h = highspy.Highs()
+        h.silent()
+        x = h.addVariables(3)
+        other = h.getVariables()[2]
+        self.assertIsNot(x[2], other)
+
+        h.deleteVariable(x[0], x, x, {"last": x[2]}, x[2], other)
+        self.assertEqual(h.numVariables, 2)
+        self.assertArrayEqual(x.idx(), [-1, 0, 1])
+        self.assertEqual(int(other), 1)
+        self.assertEqual(h.changeColCost(x[2], 7.0), highspy.HighsStatus.kOk)
+        self.assertArrayEqual(h.getLp().col_cost_, [0.0, 7.0])
+
+    def test_delete_variable_overlapping_array_views(self):
+        h = highspy.Highs()
+        h.silent()
+        x = h.addVariables(2, 2)
+        h.deleteVariable(x[0, 1], x, x[:, 1])
+        self.assertEqual(h.numVariables, 3)
+        self.assertArrayEqual(x.idx(), [0, -1, 1, 2])
+
     def test_remove_constraint(self):
         h = highspy.Highs()
 

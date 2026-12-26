@@ -1128,54 +1128,48 @@ class Highs(_Highs):
         *args: Mapping[Any, highs_var] | Iterable[highs_var | HighspyArrayItemTypes] | highs_var | HighspyArray | HighspyArrayItemTypes,
     ):
         """
-        Deletes a variable from the model and updates the indices of subsequent variables in provided collections.
+        Deletes a variable and updates each supplied variable object once, even if collections overlap.
 
         Args:
             var_or_index: A highs_var object or an index representing the variable to be deleted.
             *args: Optional collections (lists, dicts, etc.) of highs_var objects whose indices need to be updated.
+
+        Raises:
+            HighsError: If the variable index is out of range.
+            HighsStatusError: If HiGHS fails to delete the variable.
         """
-        # Determine the index of the variable to delete
         index = int(var_or_index)
+        if not 0 <= index < self.numVariables:
+            raise HighsError(f"Variable index {index} is out of range.")
 
-        # Delete the variable from the model if it exists
-        if index < self.numVariables:
-            super().deleteVars(1, [index])
+        status = super().deleteVars(1, [index])
+        if status != HighsStatus.kOk:
+            raise HighsStatusError("deleteVars", status)
 
-        # Update the indices of variables in the provided collections
+        # Keep each object alive so iterators cannot reuse a previous object's ID.
+        seen: dict[int, highs_var] = {}
         for collection in args:
+            variables: Iterable[object]
             if isinstance(collection, Mapping):
-                mt: Mapping[Any, highs_var] = collection
-
-                # Update indices in a dictionary of variables
-                for var in mt.values():
-                    if var.index > index:
-                        var.index -= 1
-                    elif var.index == index:
-                        var.index = -1
-
+                variables = collection.values()
             elif isinstance(collection, HighspyArray):
-                for i in collection:
-                    if isinstance(i, highs_var):
-                        if i.index > index:
-                            i.index -= 1
-                        elif i.index == index:
-                            i.index = -1
-
+                variables = collection.flat
             elif isinstance(collection, Iterable):
-                # Update indices in an iterable of variables
-                for var in collection:
-                    if isinstance(var, highs_var):
-                        if var.index > index:
-                            var.index -= 1
-                        elif var.index == index:
-                            var.index = -1
+                variables = collection
+            else:
+                variables = (collection,)
 
-            # If the collection is a single highs_var object, check and update if necessary
-            elif isinstance(collection, highs_var):
-                if collection.index > index:
-                    collection.index -= 1
-                elif collection.index == index:
-                    collection.index = -1
+            for var in variables:
+                if not isinstance(var, highs_var):
+                    continue
+                key = id(var)
+                if key in seen:
+                    continue
+                seen[key] = var
+                if var.index > index:
+                    var.index -= 1
+                elif var.index == index:
+                    var.index = -1
 
     def getVariables(self) -> list[highs_var]:
         """
