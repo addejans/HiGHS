@@ -1401,6 +1401,7 @@ class Highs(_Highs):
     ):
         """
         Removes a constraint from the model and updates the indices of subsequent constraints in provided collections.
+        Each constraint object is updated once, even if it appears in multiple collections.
 
         Args:
             cons_or_index: A highs_cons object or an index representing the constraint to be removed.
@@ -1409,39 +1410,33 @@ class Highs(_Highs):
         # Determine the index of the constraint to delete
         index = int(cons_or_index)
 
-        # Delete the variable from the model if it exists
+        # Delete the constraint from the model if it exists
         if index < self.numConstrs:
             status = super().deleteRows(1, np.asarray([index], dtype=np.int32))
 
             if status != HighsStatus.kOk:
                 raise HighsStatusError("Failed to delete constraint from the model.", status)
 
-            # Update the indices of constraints in the provided collections
+            # Keep handles alive so lazy sequences cannot reuse an earlier object ID.
+            seen: dict[int, highs_cons] = {}
             for collection in args:
+                constraints: Iterable[highs_cons]
                 if isinstance(collection, Mapping):
-                    mt: Mapping[Any, highs_cons] = collection
-
-                    # Update indices in a dictionary of constraints
-                    for con in mt.values():
-                        if con.index > index:
-                            con.index -= 1
-                        elif con.index == index:
-                            con.index = -1
-
+                    constraints = collection.values()
                 elif isinstance(collection, Sequence):
-                    # Update indices in an iterable of constraints
-                    for con in collection:
-                        if con.index > index:
-                            con.index -= 1
-                        elif con.index == index:
-                            con.index = -1
+                    constraints = collection
+                else:
+                    constraints = (collection,)
 
-                # If the collection is a single highs_cons object, check and update if necessary
-                elif collection.index > index:
-                    collection.index -= 1
-
-                elif collection.index == index:
-                    collection.index = -1
+                for con in constraints:
+                    key = id(con)
+                    if key in seen:
+                        continue
+                    seen[key] = con
+                    if con.index > index:
+                        con.index -= 1
+                    elif con.index == index:
+                        con.index = -1
 
     def setMinimize(self):
         """
