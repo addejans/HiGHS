@@ -1291,6 +1291,35 @@ class TestHighsPy(unittest.TestCase):
         # delete non-existent constraint
         self.assertRaises(HighsStatusError, lambda: h.removeConstr(cD["b"], c1, cX, c2, c3, cM, cD))
 
+    def test_remove_constraint_overlapping_collections(self):
+        h = highspy.Highs()
+        h.silent()
+        x = h.addVariable()
+        rows = h.addConstrs(x <= 1, x <= 4, x <= 6)
+        named = {"last": rows[2]}
+
+        h.removeConstr(rows[0], rows, named)
+        self.assertEqual(h.numConstrs, 2)
+        self.assertEqual(list(map(int, rows)), [-1, 0, 1])
+
+        # The last row should become 2x <= 6, leaving x <= 4 unchanged.
+        h.chgCoeff(named["last"], x, 2)
+        self.assertEqual(h.maximize(x), highspy.HighsStatus.kOk)
+        self.assertEqual(h.getModelStatus(), highspy.HighsModelStatus.kOptimal)
+        self.assertAlmostEqual(h.getObjectiveValue(), 3)
+
+    def test_remove_constraint_distinct_references_to_same_row(self):
+        h = highspy.Highs()
+        h.silent()
+        x = h.addVariable()
+        first, last = h.addConstrs(x <= 1, x <= 2)
+        other = h.getConstrs()[1]
+        self.assertIsNot(last, other)
+
+        h.removeConstr(first, [last, last], other)
+        self.assertEqual(int(last), 0)
+        self.assertEqual(int(other), 0)
+
     def test_qsum(self):
         """Test summation."""
         h = highspy.Highs()
